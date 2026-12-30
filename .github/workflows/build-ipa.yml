@@ -8,15 +8,36 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Generate project
+        run: |
+          brew install xcodegen
+          mkdir -p ci/Sources
+          cp iOS_LiDAR_Streamer/*.swift ci/Sources/
+          cat > ci/project.yml <<'EOF'
+          name: LiDARStreamer
+          targets:
+            LiDARStreamer:
+              type: application
+              platform: iOS
+              deploymentTarget: "16.0"
+              sources: [Sources]
+              scheme: {}
+              settings:
+                base:
+                  PRODUCT_BUNDLE_IDENTIFIER: com.jack42142.lidarstreamer
+              info:
+                path: Info.plist
+                properties:
+                  UILaunchScreen: {}
+                  NSCameraUsageDescription: Dung camera va LiDAR de quet
+                  NSLocalNetworkUsageDescription: Gui du lieu LiDAR qua mang noi bo
+          EOF
+          xcodegen generate --spec ci/project.yml
       - name: Build unsigned
         run: |
-          PROJ=$(find . -maxdepth 3 -name "*.xcodeproj" | head -n 1)
-          SCHEME=$(xcodebuild -list -json -project "$PROJ" | jq -r '.project.schemes[0]')
-          xcodebuild -project "$PROJ" -scheme "$SCHEME" \
-            -configuration Release -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -project ci/LiDARStreamer.xcodeproj -scheme LiDARStreamer \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
       - name: Package IPA
         run: |
           mkdir Payload
